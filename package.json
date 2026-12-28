@@ -38,6 +38,7 @@
     "express": "^5.1.0",
     "helmet": "^8.3.0",
     "pg": "^8.23.1",
+    "resend": "^6.51.2",
     "socket.io": "^4.8.1"
   },
   "devDependencies": {

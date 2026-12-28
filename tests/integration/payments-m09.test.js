@@ -29,9 +29,9 @@ const signed = (body) => {
 describe("M09 Paystack payments", function () {
   before(async function () {
     for (const code of ["INSTRUCTOR", "LEARNER"]) await db.role.upsert({ where: { code }, create: { code, name: code }, update: {} });
-    instructor = await db.user.create({ data: { email: `m09-instructor-${randomUUID()}@example.test`, instructorProfile: { create: { displayName: "Teacher" } }, roleAssignments: { create: { role: { connect: { code: "INSTRUCTOR" } } } } } });
-    learner = await db.user.create({ data: { email: `m09-learner-${randomUUID()}@example.test`, learnerProfile: { create: {} }, roleAssignments: { create: { role: { connect: { code: "LEARNER" } } } } } });
-    other = await db.user.create({ data: { email: `m09-other-${randomUUID()}@example.test`, learnerProfile: { create: {} }, roleAssignments: { create: { role: { connect: { code: "LEARNER" } } } } } });
+    instructor = await db.user.create({ data: { emailVerifiedAt: new Date(), email: `m09-instructor-${randomUUID()}@example.test`, instructorProfile: { create: { displayName: "Teacher" } }, roleAssignments: { create: { role: { connect: { code: "INSTRUCTOR" } } } } } });
+    learner = await db.user.create({ data: { emailVerifiedAt: new Date(), email: `m09-learner-${randomUUID()}@example.test`, learnerProfile: { create: {} }, roleAssignments: { create: { role: { connect: { code: "LEARNER" } } } } } });
+    other = await db.user.create({ data: { emailVerifiedAt: new Date(), email: `m09-other-${randomUUID()}@example.test`, learnerProfile: { create: {} }, roleAssignments: { create: { role: { connect: { code: "LEARNER" } } } } } });
     token = (await issueSession(db, learner.id)).accessToken;
     otherToken = (await issueSession(db, other.id)).accessToken;
     category = await db.category.create({ data: { name: `M09 ${randomUUID()}`, slug: `m09-${randomUUID()}` } });

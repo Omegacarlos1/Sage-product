@@ -7,6 +7,9 @@ export type AppConfig = {
   mediaSigningSecret?: string;
   paystackSecretKey?: string;
   paystackWebhookSecret?: string;
+    resendApiKey?: string;
+  emailFrom: string;
+  frontendUrl: string;
 };
 
 export class ConfigurationError extends Error {
@@ -76,7 +79,40 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
   if (nodeEnv === "production" && env.PAYSTACK_SECRET_KEY && !env.PAYSTACK_WEBHOOK_SECRET) {
     throw new ConfigurationError("PAYSTACK_WEBHOOK_SECRET is required with Paystack in production.");
   }
-  return { nodeEnv, port, corsOrigins, databaseUrl, mediaRoot: env.MEDIA_ROOT, mediaSigningSecret: env.MEDIA_SIGNING_SECRET,
+ const resendApiKey = env.RESEND_API_KEY?.trim();
+
+if (resendApiKey && !/^re_[A-Za-z0-9_]+$/.test(resendApiKey)) {
+  throw new ConfigurationError("RESEND_API_KEY must be a Resend API key.");
+}
+
+  const emailFrom = env.EMAIL_FROM ?? "SAGE LMS <onboarding@resend.dev>";
+  const frontendUrl = env.FRONTEND_URL ?? "http://localhost:5173";
+
+  let parsedFrontendUrl: URL;
+  try {
+    parsedFrontendUrl = new URL(frontendUrl);
+  } catch {
+    throw new ConfigurationError("FRONTEND_URL must be a valid URL.");
+  }
+
+  if (
+    !["http:", "https:"].includes(parsedFrontendUrl.protocol) ||
+    parsedFrontendUrl.origin !== frontendUrl
+  ) {
+    throw new ConfigurationError("FRONTEND_URL must be a valid origin.");
+  }
+
+    return {
+    nodeEnv,
+    port,
+    corsOrigins,
+    databaseUrl,
+    mediaRoot: env.MEDIA_ROOT,
+    mediaSigningSecret: env.MEDIA_SIGNING_SECRET,
+    emailFrom,
+    frontendUrl,
+    ...(resendApiKey ? { resendApiKey } : {}),
     ...(env.PAYSTACK_SECRET_KEY ? { paystackSecretKey: env.PAYSTACK_SECRET_KEY } : {}),
-    ...(env.PAYSTACK_WEBHOOK_SECRET ? { paystackWebhookSecret: env.PAYSTACK_WEBHOOK_SECRET } : {}) };
+    ...(env.PAYSTACK_WEBHOOK_SECRET ? { paystackWebhookSecret: env.PAYSTACK_WEBHOOK_SECRET } : {}),
+  };
 }

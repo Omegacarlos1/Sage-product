@@ -4,6 +4,7 @@ const { randomUUID } = require("node:crypto");
 const request = require("supertest");
 const { createApp } = require("../../dist/app");
 const { createDatabaseClient } = require("../../dist/services/database");
+const { signupVerifyAndLogin } = require("./helpers/auth");
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url || new URL(url).pathname !== "/sage_lms_test" || !["localhost", "127.0.0.1"].includes(new URL(url).hostname))
@@ -17,18 +18,48 @@ const suffix = randomUUID().slice(0, 8);
 let categoryId, courseId;
 
 describe("M05 course creation integration", function () {
-  before(async function () {
-    for (const code of ["LEARNER", "INSTRUCTOR", "ADMIN"])
-      await db.role.upsert({ where: { code }, update: {}, create: { code, name: code } });
+    before(async function () {
+    for (const code of ["LEARNER", "INSTRUCTOR", "ADMIN"]) {
+      await db.role.upsert({
+        where: { code },
+        update: {},
+        create: { code, name: code },
+      });
+    }
+
     for (const role of ["INSTRUCTOR", "LEARNER", "ADMIN", "OTHER"]) {
       const email = `m05-${role.toLowerCase()}-${randomUUID()}@example.test`;
-      const user = await request(app).post("/api/v1/auth/signup").send({ email, password }).expect(201);
-      ids.push(user.body.user.id);
-      tokens[role] = (await request(app).post("/api/v1/auth/login").send({ email, password }).expect(200)).body.tokens.accessToken;
+
+      const auth = await signupVerifyAndLogin(app, {
+        email,
+        password,
+      });
+
+      ids.push(auth.user.id);
+      tokens[role] = auth.accessToken;
+
       if (["INSTRUCTOR", "ADMIN", "OTHER"].includes(role)) {
-        await db.userRoleAssignment.create({ data: { user: { connect: { id: user.body.user.id } }, role: { connect: { code: role === "OTHER" ? "INSTRUCTOR" : role } } } });
+        await db.userRoleAssignment.create({
+          data: {
+            user: { connect: { id: auth.user.id } },
+            role: {
+              connect: {
+                code: role === "OTHER" ? "INSTRUCTOR" : role,
+              },
+            },
+          },
+        });
       }
-      if (["INSTRUCTOR", "OTHER"].includes(role)) await db.instructorProfile.create({ data: { userId: user.body.user.id, displayName: role, verificationStatus: "VERIFIED" } });
+
+      if (["INSTRUCTOR", "OTHER"].includes(role)) {
+        await db.instructorProfile.create({
+          data: {
+            userId: auth.user.id,
+            displayName: role,
+            verificationStatus: "VERIFIED",
+          },
+        });
+      }
     }
   });
   after(async function () {
