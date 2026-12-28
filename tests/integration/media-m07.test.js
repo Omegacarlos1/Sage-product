@@ -21,7 +21,7 @@ describe("M07 media and lesson access", function () {
     app = createApp({ nodeEnv: "test", port: 3000, corsOrigins: [], databaseUrl: url, mediaRoot: root, mediaSigningSecret: "test-secret-which-is-at-least-32-characters" }, async () => {}, db);
     for (const code of ["INSTRUCTOR", "LEARNER"]) await db.role.upsert({ where: { code }, create: { code, name: code }, update: {} });
     for (const role of ["instructor", "learner", "other"]) {
-      const user = await db.user.create({ data: { email: `${role}-${randomUUID()}@example.test` } });
+      const user = await db.user.create({ data: { emailVerifiedAt: new Date(), email: `${role}-${randomUUID()}@example.test` } });
       if (role === "instructor") instructor = user;
       if (role === "learner") learner = user;
       if (role === "other") other = user;

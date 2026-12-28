@@ -4,6 +4,7 @@ const { randomUUID } = require("node:crypto");
 const request = require("supertest");
 const { createApp } = require("../../dist/app");
 const { createDatabaseClient } = require("../../dist/services/database");
+const { signupVerifyAndLogin } = require("./helpers/auth");
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url || new URL(url).pathname !== "/sage_lms_test" || !["localhost", "127.0.0.1"].includes(new URL(url).hostname))
@@ -19,9 +20,20 @@ describe("M04 profiles integration", function () {
       await database.role.upsert({ where: { code }, update: {}, create: { code, name: code } });
     const learnerEmail = `m04-learner-${randomUUID()}@example.test`;
     const teacherEmail = `m04-teacher-${randomUUID()}@example.test`;
-    learnerId = (await request(app).post("/api/v1/auth/signup").send({ email: learnerEmail, password }).expect(201)).body.user.id;
-    teacherId = (await request(app).post("/api/v1/auth/signup").send({ email: teacherEmail, password }).expect(201)).body.user.id;
-    learnerToken = (await request(app).post("/api/v1/auth/login").send({ email: learnerEmail, password }).expect(200)).body.tokens.accessToken;
+        const learnerAuth = await signupVerifyAndLogin(app, {
+      email: learnerEmail,
+      password,
+    });
+
+    const teacherAuth = await signupVerifyAndLogin(app, {
+      email: teacherEmail,
+      password,
+    });
+
+    learnerId = learnerAuth.user.id;
+    teacherId = teacherAuth.user.id;
+    learnerToken = learnerAuth.accessToken;
+    teacherToken = teacherAuth.accessToken;
     teacherToken = (await request(app).post("/api/v1/auth/login").send({ email: teacherEmail, password }).expect(200)).body.tokens.accessToken;
     await database.userRoleAssignment.create({ data: { user: { connect: { id: teacherId } }, role: { connect: { code: "INSTRUCTOR" } } } });
     await database.instructorProfile.create({ data: { userId: teacherId, displayName: "Ada Teacher", verificationStatus: "VERIFIED" } });

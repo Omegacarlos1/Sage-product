@@ -26,14 +26,45 @@ describe("M03 authentication integration", function () {
     await database.$disconnect();
   });
 
-  it("signs up a learner and blocks client-assigned roles", async function () {
-    await request(app).post("/api/v1/auth/signup").send({ email, password, role: "ADMIN" }).expect(400);
-    const result = await request(app).post("/api/v1/auth/signup").send({ email: email.toUpperCase(), password }).expect(201);
+    it("signs up a learner and blocks client-assigned roles", async function () {
+    await request(app)
+      .post("/api/v1/auth/signup")
+      .send({ email, password, role: "ADMIN" })
+      .expect(400);
+
+    const result = await request(app)
+      .post("/api/v1/auth/signup")
+      .send({ email: email.toUpperCase(), password })
+      .expect(201);
+
     userId = result.body.user.id;
+
+    assert.equal(typeof result.body.verificationToken, "string");
+
+    // Unverified accounts must not be allowed to log in.
+    await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email, password })
+      .expect(403);
+
+    // Verify the account.
+    await request(app)
+      .post("/api/v1/auth/verify-email")
+      .send({ token: result.body.verificationToken })
+      .expect(200);
+
     assert.deepEqual(result.body.user.roles, ["LEARNER"]);
-    const stored = await database.user.findUniqueOrThrow({ where: { id: userId } });
+
+    const stored = await database.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+
     assert.notEqual(stored.passwordHash, password);
-    await request(app).post("/api/v1/auth/signup").send({ email, password }).expect(409);
+
+    await request(app)
+      .post("/api/v1/auth/signup")
+      .send({ email, password })
+      .expect(409);
   });
 
   it("rejects invalid credentials and issues opaque tokens", async function () {

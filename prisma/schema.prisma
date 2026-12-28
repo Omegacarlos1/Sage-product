@@ -116,6 +116,8 @@ model User {
   resetTokens       PasswordResetToken[]
   learnerLinks      AccountLink[] @relation("LinkedLearner")
   instructorLinks   AccountLink[] @relation("LinkedInstructor")
+  emailVerifiedAt   DateTime?     @db.Timestamptz(3)
+  emailVerificationTokens EmailVerificationToken[]
 
   @@index([status])
   @@map("users")
@@ -575,7 +577,7 @@ model Review {
   user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
   course    Course   @relation(fields: [courseId], references: [id], onDelete: Restrict)
 
-  @@unique([userId, courseId])
+    @@unique([userId, courseId])
   @@index([courseId, createdAt])
   @@map("reviews")
 }
@@ -633,4 +635,18 @@ model Notification {
 
   @@index([userId, readAt, createdAt])
   @@map("notifications")
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique @db.Char(64)
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_verification_tokens")
 }

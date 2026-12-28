@@ -29,12 +29,12 @@ describe("M16 notifications", function () {
     base = `http://127.0.0.1:${server.address().port}`;
     await db.role.upsert({ where: { code: "LEARNER" }, create: { code: "LEARNER", name: "Learner" }, update: {} });
     for (const key of ["a", "b"]) {
-      const user = await db.user.create({ data: { email: `m16-${key}-${randomUUID()}@example.test`, learnerProfile: { create: {} }, roleAssignments: { create: { role: { connect: { code: "LEARNER" } } } } } });
+      const user = await db.user.create({ data: { emailVerifiedAt: new Date(), email: `m16-${key}-${randomUUID()}@example.test`, learnerProfile: { create: {} }, roleAssignments: { create: { role: { connect: { code: "LEARNER" } } } } } });
       if (key === "a") a = user; else b = user;
     }
     tokenA = (await issueSession(db, a.id)).accessToken;
     tokenB = (await issueSession(db, b.id)).accessToken;
-    instructor = await db.user.create({ data: { email: `m16-teacher-${randomUUID()}@example.test`, instructorProfile: { create: { displayName: "Teacher" } } } });
+    instructor = await db.user.create({ data: { emailVerifiedAt: new Date(), email: `m16-teacher-${randomUUID()}@example.test`, instructorProfile: { create: { displayName: "Teacher" } } } });
     category = await db.category.create({ data: { name: `M16 ${randomUUID()}`, slug: `m16-${randomUUID()}` } });
     course = await db.course.create({ data: { instructorId: instructor.id, categoryId: category.id, title: "M16 Course", slug: `m16-${randomUUID()}`, description: "Test", status: "PUBLISHED" } });
   });

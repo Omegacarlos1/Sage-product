@@ -18,7 +18,7 @@ describe("M12 certificates", function () {
   before(async function () {
     for (const code of ["INSTRUCTOR", "LEARNER"]) await db.role.upsert({ where: { code }, create: { code, name: code }, update: {} });
     for (const name of ["instructor", "learner", "other"]) {
-      const user = await db.user.create({ data: { email: `${name}-${randomUUID()}@example.test`, ...(name === "instructor" ? { instructorProfile: { create: { displayName: "Teacher" } } } : { learnerProfile: { create: {} } }), roleAssignments: { create: { role: { connect: { code: name === "instructor" ? "INSTRUCTOR" : "LEARNER" } } } } } });
+      const user = await db.user.create({ data: { emailVerifiedAt: new Date(), email: `${name}-${randomUUID()}@example.test`, ...(name === "instructor" ? { instructorProfile: { create: { displayName: "Teacher" } } } : { learnerProfile: { create: {} } }), roleAssignments: { create: { role: { connect: { code: name === "instructor" ? "INSTRUCTOR" : "LEARNER" } } } } } });
       if (name === "instructor") instructor = user;
       if (name === "learner") learner = user;
       if (name === "other") other = user;

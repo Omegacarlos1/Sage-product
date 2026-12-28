@@ -4,6 +4,7 @@ const { randomUUID } = require("node:crypto");
 const request = require("supertest");
 const { createApp } = require("../../dist/app");
 const { createDatabaseClient } = require("../../dist/services/database");
+const { signupVerifyAndLogin } = require("./helpers/auth");
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url || new URL(url).pathname !== "/sage_lms_test" || !["localhost", "127.0.0.1"].includes(new URL(url).hostname))
@@ -20,7 +21,18 @@ describe("V2 separate learner and instructor accounts", function () {
   before(async function () {
     for (const code of ["LEARNER", "INSTRUCTOR", "ADMIN"])
       await db.role.upsert({ where: { code }, update: {}, create: { code, name: code } });
-    adminId = (await db.user.create({ data: { email: `v2-admin-${randomUUID()}@example.test`, passwordHash: await require("../../dist/services/auth").hashPassword(password), roleAssignments: { create: { role: { connect: { code: "ADMIN" } } } } } })).id;
+    adminId = (await db.user.create({
+  data: {
+    email: `v2-admin-${randomUUID()}@example.test`,
+    passwordHash: await require("../../dist/services/auth").hashPassword(password),
+    emailVerifiedAt: new Date(),
+    roleAssignments: {
+      create: {
+        role: { connect: { code: "ADMIN" } },
+      },
+    },
+  },
+})).id;
     adminToken = (await request(app).post("/api/v1/auth/login").send({ email: (await db.user.findUniqueOrThrow({ where: { id: adminId } })).email, password }).expect(200)).body.tokens.accessToken;
   });
   after(async function () {
@@ -30,15 +42,38 @@ describe("V2 separate learner and instructor accounts", function () {
   });
 
   it("creates distinct credentials and keeps instructor privileges pending approval", async function () {
-    learnerId = (await request(app).post("/api/v1/auth/signup").send({ email: learnerEmail, password }).expect(201)).body.user.id;
-    const signup = await request(app).post("/api/v1/auth/instructor/signup").send({ email: instructorEmail, password: "different secure password", displayName: "Example Teacher" }).expect(201);
-    instructorId = signup.body.user.id;
+        const learnerAuth = await signupVerifyAndLogin(app, {
+      email: learnerEmail,
+      password,
+    });
+
+    const instructorAuth = await signupVerifyAndLogin(app, {
+      email: instructorEmail,
+      password: "different secure password",
+      instructor: true,
+      displayName: "Example Teacher",
+    });
+
+    learnerId = learnerAuth.user.id;
+    instructorId = instructorAuth.user.id;
+    learnerToken = learnerAuth.accessToken;
+    instructorToken = instructorAuth.accessToken;
+
     assert.notEqual(instructorId, learnerId);
-    assert.deepEqual(signup.body.user.roles, []);
-    assert.equal((await db.user.findUniqueOrThrow({ where: { id: instructorId }, include: { learnerProfile: true } })).learnerProfile, null);
-    await request(app).post("/api/v1/auth/instructor/signup").send({ email: learnerEmail, password, displayName: "Duplicate" }).expect(409);
-    learnerToken = (await request(app).post("/api/v1/auth/login").send({ email: learnerEmail, password }).expect(200)).body.tokens.accessToken;
-    instructorToken = (await request(app).post("/api/v1/auth/login").send({ email: instructorEmail, password: "different secure password" }).expect(200)).body.tokens.accessToken;
+    assert.deepEqual(instructorAuth.user.roles, []);
+
+    assert.equal(
+      (await db.user.findUniqueOrThrow({
+        where: { id: instructorId },
+        include: { learnerProfile: true },
+      })).learnerProfile,
+      null,
+    );
+
+    await request(app)
+      .post("/api/v1/auth/instructor/signup")
+      .send({ email: learnerEmail, password, displayName: "Duplicate" })
+      .expect(409);
     await request(app).post("/api/v1/courses").set(auth(instructorToken)).send({}).expect(403);
     await request(app).patch("/api/v1/instructors/me").set(auth(instructorToken)).send({ headline: "Pending applicant" }).expect(200);
     await request(app).patch(`/api/v1/admin/instructors/${instructorId}/verification`).set(auth(adminToken)).send({ status: "VERIFIED" }).expect(200);

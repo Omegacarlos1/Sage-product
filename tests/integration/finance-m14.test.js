@@ -16,9 +16,9 @@ const bearer = (token) => `Bearer ${token}`;
 describe("M14 finance requests", function () {
   before(async function () {
     for (const code of ["INSTRUCTOR", "LEARNER", "ADMIN"]) await db.role.upsert({ where: { code }, create: { code, name: code }, update: {} });
-    instructor = await db.user.create({ data: { email: `m14-instructor-${randomUUID()}@example.test`, instructorProfile: { create: { displayName: "M14 Teacher" } }, roleAssignments: { create: { role: { connect: { code: "INSTRUCTOR" } } } } } });
-    learner = await db.user.create({ data: { email: `m14-learner-${randomUUID()}@example.test`, learnerProfile: { create: {} }, roleAssignments: { create: { role: { connect: { code: "LEARNER" } } } } } });
-    admin = await db.user.create({ data: { email: `m14-admin-${randomUUID()}@example.test`, roleAssignments: { create: { role: { connect: { code: "ADMIN" } } } } } });
+    instructor = await db.user.create({ data: { emailVerifiedAt: new Date(), email: `m14-instructor-${randomUUID()}@example.test`, instructorProfile: { create: { displayName: "M14 Teacher" } }, roleAssignments: { create: { role: { connect: { code: "INSTRUCTOR" } } } } } });
+    learner = await db.user.create({ data: { emailVerifiedAt: new Date(), email: `m14-learner-${randomUUID()}@example.test`, learnerProfile: { create: {} }, roleAssignments: { create: { role: { connect: { code: "LEARNER" } } } } } });
+    admin = await db.user.create({ data: { emailVerifiedAt: new Date(), email: `m14-admin-${randomUUID()}@example.test`, roleAssignments: { create: { role: { connect: { code: "ADMIN" } } } } } });
     instructorToken = (await issueSession(db, instructor.id)).accessToken;
     learnerToken = (await issueSession(db, learner.id)).accessToken;
     adminToken = (await issueSession(db, admin.id)).accessToken;

@@ -19,7 +19,7 @@ describe("M13 reviews", function () {
   before(async function () {
     for (const code of ["INSTRUCTOR", "LEARNER", "ADMIN"]) await db.role.upsert({ where: { code }, create: { code, name: code }, update: {} });
     for (const [name, role] of [["instructor", "INSTRUCTOR"], ["learner", "LEARNER"], ["other", "LEARNER"], ["admin", "ADMIN"]]) {
-      users[name] = await db.user.create({ data: { email: `${name}-${randomUUID()}@example.test`, ...(role === "INSTRUCTOR" ? { instructorProfile: { create: { displayName: "Teacher" } } } : role === "LEARNER" ? { learnerProfile: { create: { displayName: name } } } : {}), roleAssignments: { create: { role: { connect: { code: role } } } } } });
+      users[name] = await db.user.create({ data: { emailVerifiedAt: new Date(), email: `${name}-${randomUUID()}@example.test`, ...(role === "INSTRUCTOR" ? { instructorProfile: { create: { displayName: "Teacher" } } } : role === "LEARNER" ? { learnerProfile: { create: { displayName: name } } } : {}), roleAssignments: { create: { role: { connect: { code: role } } } } } });
       tokens[name] = (await issueSession(db, users[name].id)).accessToken;
     }
     category = await db.category.create({ data: { name: `M13 ${randomUUID()}`, slug: `m13-${randomUUID()}` } });
