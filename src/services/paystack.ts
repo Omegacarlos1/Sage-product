@@ -2,10 +2,15 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 export type VerifiedTransaction = { status: string; reference: string; amount: number; currency: string; customer?: { email?: string } };
 export interface PaymentGateway {
-  initialize(input: { email: string; amount: number; reference: string }): Promise<{ authorizationUrl: string; reference: string }>;
+  initialize(input: {
+    email: string;
+    amount: number;
+    reference: string;
+    callbackUrl: string;
+  }): Promise<{ authorizationUrl: string; reference: string }>;
+
   verify(reference: string): Promise<VerifiedTransaction>;
 }
-
 export class PaystackInvalidEmailError extends Error {
   constructor() { super("Paystack rejected the learner email address."); }
 }
@@ -33,11 +38,34 @@ export class PaystackGateway implements PaymentGateway {
     return result.data;
   }
 
-  async initialize(input: { email: string; amount: number; reference: string }) {
-    const data = await this.call("/transaction/initialize", { ...input, currency: "NGN" }) as Record<string, unknown>;
-    if (typeof data.authorization_url !== "string" || typeof data.reference !== "string" || data.reference !== input.reference || !data.authorization_url.startsWith("https://checkout.paystack.com/")) throw new Error("Invalid Paystack checkout response");
-    return { authorizationUrl: data.authorization_url, reference: data.reference };
+  async initialize(input: {
+  email: string;
+  amount: number;
+  reference: string;
+  callbackUrl: string;
+}) {
+  const data = await this.call('/transaction/initialize', {
+    email: input.email,
+    amount: input.amount,
+    reference: input.reference,
+    currency: 'NGN',
+    callback_url: input.callbackUrl,
+  }) as Record<string, unknown>;
+
+  if (
+    typeof data.authorization_url !== 'string' ||
+    typeof data.reference !== 'string' ||
+    data.reference !== input.reference ||
+    !data.authorization_url.startsWith('https://checkout.paystack.com/')
+  ) {
+    throw new Error('Invalid Paystack checkout response');
   }
+
+  return {
+    authorizationUrl: data.authorization_url,
+    reference: data.reference,
+  };
+}
 
   async verify(reference: string): Promise<VerifiedTransaction> {
     const data = await this.call(`/transaction/verify/${encodeURIComponent(reference)}`) as Record<string, unknown>;
