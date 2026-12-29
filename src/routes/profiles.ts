@@ -46,12 +46,40 @@ export function profileRouter(database: PrismaClient) {
   router.get("/me", async (request, response, next) => {
     try {
       const userId = request.auth!.userId;
-      const user = await database.user.findUnique({ where: { id: userId }, select: {
-        id: true, email: true, phoneNumber: true,
-        learnerProfile: { select: learnerSelect }, instructorProfile: { select: instructorSelect },
-      } });
+      const user = await database.user.findUnique({
+  where: { id: userId },
+  select: {
+    id: true,
+    email: true,
+    phoneNumber: true,
+
+    roleAssignments: {
+      select: {
+        role: {
+          select: {
+            code: true,
+          },
+        },
+      },
+    },
+
+    learnerProfile: {
+      select: learnerSelect,
+    },
+
+    instructorProfile: {
+      select: instructorSelect,
+    },
+  },
+});
       if (!user) { fail(response, 404, "NOT_FOUND", "Profile not found."); return; }
-      response.json({ user });
+      response.json({
+  user: {
+    ...user,
+    roles: user.roleAssignments.map((entry) => entry.role.code),
+    roleAssignments: undefined,
+  },
+});
     } catch (caught) { next(caught); }
   });
   router.patch("/me", async (request, response, next) => {
