@@ -231,7 +231,10 @@ export function profileRouter(database: PrismaClient) {
         },
       });
 
-      response.json({ user });
+      response.json({
+  user,
+  profile: user?.learnerProfile ?? null,
+});
     } catch (caught) {
       if (
         typeof caught === "object" &&
