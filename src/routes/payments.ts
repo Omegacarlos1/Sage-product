@@ -66,7 +66,12 @@ export function paymentRouter(db: PrismaClient, config: AppConfig, gateway: Paym
       const reference = `sage-${randomUUID()}`;
       const payment = await db.payment.create({ data: { userId: req.auth!.userId, courseId: course.id, amount, currency: "NGN", provider: "PAYSTACK", providerReference: reference, idempotencyKey: key } });
       try {
-        const initialized = await gateway.initialize({ email: user.email, amount: amount * 100, reference });
+        const initialized = await gateway.initialize({
+  email: user.email,
+  amount: amount * 100,
+  reference,
+  callbackUrl: `${config.frontendUrl}/payment/return`,
+});
         const updated = await db.payment.update({ where: { id: payment.id }, data: { checkoutUrl: initialized.authorizationUrl } });
         res.status(201).json({ payment: view(updated) });
       } catch (cause) {

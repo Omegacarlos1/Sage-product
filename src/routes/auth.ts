@@ -499,6 +499,90 @@ if (
     },
   );
 
+
+  // Change password
+  router.post(
+    "/password/change",
+    rateLimit("auth-password-change", 5),
+    authenticate,
+    async (request: AuthRequest, response, next) => {
+      try {
+        const { currentPassword, newPassword, ...extra } =
+          request.body ?? {};
+
+        if (
+          Object.keys(extra).length > 0 ||
+          typeof currentPassword !== "string" ||
+          !currentPassword ||
+          currentPassword.length > 128 ||
+          !passwordValid(newPassword)
+        ) {
+          error(
+            response,
+            400,
+            "VALIDATION_ERROR",
+            "Provide your current password and a new password of 12 to 128 characters.",
+          );
+          return;
+        }
+
+        const user = await database.user.findUnique({
+          where: { id: request.auth!.userId },
+          select: { passwordHash: true },
+        });
+
+        if (
+          !user ||
+          !(await verifyPassword(currentPassword, user.passwordHash))
+        ) {
+          error(
+            response,
+            400,
+            "INCORRECT_PASSWORD",
+            "Your current password is incorrect.",
+          );
+          return;
+        }
+
+        if (await verifyPassword(newPassword, user.passwordHash)) {
+          error(
+            response,
+            400,
+            "PASSWORD_UNCHANGED",
+            "Your new password must be different from your current password.",
+          );
+          return;
+        }
+
+        const newPasswordHash = await hashPassword(newPassword);
+
+        await database.$transaction([
+          database.user.update({
+            where: { id: request.auth!.userId },
+            data: { passwordHash: newPasswordHash },
+          }),
+          database.authSession.updateMany({
+            where: {
+              userId: request.auth!.userId,
+              accessTokenHash: {
+                not: request.auth!.accessTokenHash,
+              },
+              revokedAt: null,
+            },
+            data: { revokedAt: new Date() },
+          }),
+        ]);
+
+        response.json({
+          message: "Password changed successfully.",
+        });
+      } catch (caught) {
+        next(caught);
+      }
+    },
+  );
+
+
   // Current user
   router.get("/me", authenticate, (request: AuthRequest, response) => {
     response.json({
