@@ -515,6 +515,8 @@ if (
   });
 
   // Request password reset
+ 
+  // Request password reset
   router.post(
     "/password-reset/request",
     rateLimit("auth-reset-request", 5),
@@ -535,8 +537,10 @@ if (
           return;
         }
 
+        const email = request.body.email.trim().toLowerCase();
+
         const user = await database.user.findUnique({
-          where: { email: request.body.email.trim().toLowerCase() },
+          where: { email },
         });
 
         const resetToken =
@@ -544,8 +548,16 @@ if (
             ? await createResetToken(database, user.id)
             : undefined;
 
+        if (resetToken) {
+          try {
+            await emailService.sendPasswordResetEmail(email, resetToken);
+          } catch (caught) {
+            console.error("Password reset email failed:", caught);
+          }
+        }
+
         response.json({
-          message: "If the account exists, a reset token has been issued.",
+          message: "If the account exists, a reset link will be sent.",
           ...(resetToken ? { resetToken } : {}),
         });
       } catch (caught) {
@@ -553,6 +565,7 @@ if (
       }
     },
   );
+
 
   // Complete password reset
   router.post(
